@@ -360,6 +360,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final supa = ref.watch(supabaseServiceProvider);
     final hasAudio = ref.watch(audioServiceProvider).hasAudioAssets;
     final appVersionAsync = ref.watch(appVersionProvider);
+    final pendingFeedbackCount = ref.watch(adminPendingFeedbackCountProvider);
+    final showAdminFeedbackAlert = user.isAdmin && pendingFeedbackCount > 0;
     final localRecords = ref.watch(localRecordsProvider).value ?? const [];
     final badgeSummary = BadgeProgressSummary.fromData(
       user: user,
@@ -594,15 +596,50 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: OutlinedButton.icon(
-                              onPressed: () => Navigator.of(
-                                context,
-                              ).pushNamed(AppRouter.feedback),
+                              onPressed: () async {
+                                await Navigator.of(
+                                  context,
+                                ).pushNamed(AppRouter.feedback);
+                                if (mounted) {
+                                  ref
+                                      .read(
+                                        adminPendingFeedbackCountProvider
+                                            .notifier,
+                                      )
+                                      .refresh();
+                                }
+                              },
                               icon: const Icon(
                                 Icons.feedback_outlined,
                                 size: 18,
                               ),
-                              label: GameSettingsControls.segmentLabel(
-                                l10n.profileFeedbackButton,
+                              label: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: GameSettingsControls.segmentLabel(
+                                      l10n.profileFeedbackButton,
+                                    ),
+                                  ),
+                                  if (showAdminFeedbackAlert) ...[
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      key: const Key('admin_feedback_alert_icon'),
+                                      width: 18,
+                                      height: 18,
+                                      decoration: BoxDecoration(
+                                        color: p.danger,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: const Icon(
+                                        Icons.priority_high_rounded,
+                                        size: 13,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                           ),

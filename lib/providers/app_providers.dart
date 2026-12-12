@@ -659,3 +659,40 @@ final pendingQueueCountProvider = FutureProvider<int>((ref) async {
   final queue = await ref.watch(localStorageProvider).getQueuedScores();
   return queue.length;
 });
+
+/// Tracks the count of unresolved (`pending`) player feedback items for
+/// signed-in admins so UI entry points can display an exclamation alert.
+class AdminPendingFeedbackCountNotifier extends Notifier<int> {
+  @override
+  int build() {
+    final user = ref.watch(authProvider);
+    final supa = ref.watch(supabaseServiceProvider);
+    if (!supa.isAvailable || !user.isAdmin) {
+      return 0;
+    }
+    Future.microtask(refresh);
+    return 0;
+  }
+
+  Future<void> refresh() async {
+    final user = ref.read(authProvider);
+    final supa = ref.read(supabaseServiceProvider);
+    if (!supa.isAvailable || !user.isAdmin) {
+      if (ref.mounted) state = 0;
+      return;
+    }
+    try {
+      final count = await supa.fetchPendingFeedbackCount();
+      if (ref.mounted) {
+        state = count;
+      }
+    } catch (e) {
+      debugPrint('Pending feedback count refresh skipped: $e');
+    }
+  }
+}
+
+final adminPendingFeedbackCountProvider =
+    NotifierProvider<AdminPendingFeedbackCountNotifier, int>(
+      AdminPendingFeedbackCountNotifier.new,
+    );

@@ -564,8 +564,16 @@ class _SudokuScreenState extends ConsumerState<SudokuScreen>
     );
   }
 
-  void _showConflictModeDialog(ZetzyPalette p, AppLocalizations l10n) {
-    showDialog<void>(
+  Future<void> _showConflictModeDialog(
+    ZetzyPalette p,
+    AppLocalizations l10n,
+  ) async {
+    final wasRunning =
+        !_controller.state.isPaused && !_controller.state.isGameOver;
+    if (wasRunning) {
+      _controller.pause(save: false);
+    }
+    await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: p.surface,
@@ -607,6 +615,11 @@ class _SudokuScreenState extends ConsumerState<SudokuScreen>
         ],
       ),
     );
+    if (!mounted) return;
+    if (wasRunning) {
+      _controller.resume();
+    }
+    _focusNode.requestFocus();
   }
 
   Widget _buildGrid(

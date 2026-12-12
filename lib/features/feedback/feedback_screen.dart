@@ -117,6 +117,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
         _loadingAdminInitial = false;
         _loadingAdminMore = false;
       });
+      ref.read(adminPendingFeedbackCountProvider.notifier).refresh();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -154,6 +155,9 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
           ];
         }
       });
+      if (ref.read(authProvider).isAdmin) {
+        ref.read(adminPendingFeedbackCountProvider.notifier).refresh();
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -178,6 +182,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
           .updateFeedbackMessage(feedbackId: entry.id, message: savedText);
       if (!mounted) return;
       _replaceEntryInLists(updated);
+      ref.read(adminPendingFeedbackCountProvider.notifier).refresh();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -224,6 +229,9 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
         _myItems = _myItems.where((e) => e.id != entry.id).toList();
         _adminItems = _adminItems.where((e) => e.id != entry.id).toList();
       });
+      if (ref.read(authProvider).isAdmin) {
+        ref.read(adminPendingFeedbackCountProvider.notifier).refresh();
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -258,6 +266,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
           );
       if (!mounted) return;
       _replaceEntryInLists(updated);
+      ref.read(adminPendingFeedbackCountProvider.notifier).refresh();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

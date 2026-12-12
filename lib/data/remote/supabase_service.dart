@@ -28,7 +28,14 @@ class SupabaseService {
 
   bool get isAvailable => _initialized;
 
-  SupabaseClient? get _client => isAvailable ? Supabase.instance.client : null;
+  SupabaseClient? get _client {
+    if (!isAvailable) return null;
+    try {
+      return Supabase.instance.client;
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<void> initialize() async {
     if (_initialized) return;
@@ -489,6 +496,97 @@ class SupabaseService {
         .map((e) => FeedbackEntry.fromJson(Map<String, dynamic>.from(e as Map)))
         .where((entry) => !entry.isExpired())
         .toList();
+  }
+
+  /// Counts pending feedback items visible to the authenticated user (used for
+  /// the admin exclamation badge).
+  Future<int> fetchPendingFeedbackCount() async {
+    final client = _client;
+    if (client == null || client.auth.currentUser == null) return 0;
+
+    final rows = await client
+        .from('feedbacks')
+        .select('id')
+        .eq('status', 'pending');
+    return (rows as List).length;
+  }
+
+  /// Fetches the newest pending feedback items for admin notifications.
+  Future<List<FeedbackEntry>> fetchLatestPendingFeedbacks({
+    int limit = 10,
+  }) async {
+    final client = _client;
+    if (client == null || client.auth.currentUser == null || limit <= 0) {
+      return const [];
+    }
+
+    final rows = await client
+        .from('feedbacks')
+        .select('*, profiles!feedbacks_user_id_fkey(username, avatar_url)')
+        .eq('status', 'pending')
+        .order('created_at', ascending: false)
+        .order('id', ascending: true)
+        .limit(limit);
+
+    return (rows as List)
+        .map((e) => FeedbackEntry.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+  }
+
+  /// Fetches a single feedback item with author profile metadata by [feedbackId].
+  Future<FeedbackEntry?> fetchFeedbackById(String feedbackId) async {
+    final client = _client;
+    if (client == null || client.auth.currentUser == null) return null;
+
+    final row = await client
+        .from('feedbacks')
+        .select('*, profiles!feedbacks_user_id_fkey(username, avatar_url)')
+        .eq('id', feedbackId)
+        .maybeSingle();
+    if (row == null) return null;
+    return FeedbackEntry.fromJson(Map<String, dynamic>.from(row));
+  }
+
+  /// Subscribes an authenticated admin to Realtime `public.feedbacks` changes.
+  RealtimeChannel? subscribeAdminFeedbackChanges({
+    required void Function(FeedbackEntry? insertedPending) onChange,
+  }) {
+    final client = _client;
+    if (client == null || client.auth.currentUser == null) return null;
+
+    final channel = client.channel('admin_feedbacks_inbox');
+    channel
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'feedbacks',
+          callback: (payload) async {
+            if (payload.eventType == PostgresChangeEvent.insert) {
+              final raw = Map<String, dynamic>.from(payload.newRecord);
+              final id = raw['id']?.toString() ?? '';
+              final status = raw['status']?.toString() ?? 'pending';
+              if (status == 'pending' && id.isNotEmpty) {
+                try {
+                  final full = await fetchFeedbackById(id);
+                  onChange(full ?? FeedbackEntry.fromJson(raw));
+                  return;
+                } catch (_) {
+                  onChange(FeedbackEntry.fromJson(raw));
+                  return;
+                }
+              }
+            }
+            onChange(null);
+          },
+        )
+        .subscribe();
+    return channel;
+  }
+
+  Future<void> removeRealtimeChannel(RealtimeChannel channel) async {
+    final client = _client;
+    if (client == null) return;
+    await client.removeChannel(channel);
   }
 
   Future<FeedbackEntry> createFeedback({

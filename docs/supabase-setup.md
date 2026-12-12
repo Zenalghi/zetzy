@@ -732,6 +732,21 @@ $$;
 REVOKE ALL ON FUNCTION public.cleanup_expired_feedbacks() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.cleanup_expired_feedbacks() TO authenticated;
 
+-- Aktifkan Realtime pada tabel feedbacks agar Admin mendapat notifikasi instan saat app terbuka
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime')
+     AND NOT EXISTS (
+       SELECT 1
+       FROM pg_publication_tables
+       WHERE pubname = 'supabase_realtime'
+         AND schemaname = 'public'
+         AND tablename = 'feedbacks'
+     ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.feedbacks;
+  END IF;
+END $$;
+
 -- Opsional jika pg_cron diaktifkan di Dashboard -> Database -> Extensions:
 -- SELECT cron.schedule('cleanup-expired-feedbacks', '0 * * * *', $$SELECT public.cleanup_expired_feedbacks();$$);
 ```

@@ -335,6 +335,11 @@ abstract final class ZetzyThemes {
       cardColor: p.surface,
       dividerColor: p.border,
       extensions: [p],
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: p.accent,
+        selectionColor: p.accent.withValues(alpha: isDark ? 0.30 : 0.25),
+        selectionHandleColor: p.accent,
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: p.background,
         foregroundColor: p.textPrimary,

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zetzy/core/constants/app_constants.dart';
 import 'package:zetzy/core/routing/app_router.dart';
 import 'package:zetzy/core/services/audio_service.dart';
+import 'package:zetzy/core/theme/zetzy_theme.dart';
 import 'package:zetzy/features/home/home_screen.dart';
 import 'package:zetzy/features/leaderboard/leaderboard_screen.dart';
 import 'package:zetzy/features/profile/profile_screen.dart';
@@ -57,10 +58,45 @@ class _MainShellState extends ConsumerState<MainShell> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final settings = ref.watch(settingsProvider);
+    final isAdmin = ref.watch(authProvider.select((u) => u.isAdmin));
+    final pendingFeedbackCount = ref.watch(adminPendingFeedbackCountProvider);
+    final showAdminFeedbackBadge = isAdmin && pendingFeedbackCount > 0;
     final themeIconPath = AssetPaths.themeAppIcon(
       settings.themeMode,
       abyssalAlterEgo: settings.abyssalCyanAlterEgo,
     );
+
+    Widget buildProfileIcon(IconData iconData) {
+      final icon = Icon(iconData);
+      if (!showAdminFeedbackBadge) return icon;
+      final p = context.palette;
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          icon,
+          Positioned(
+            right: -6,
+            top: -4,
+            child: Container(
+              key: const Key('nav_profile_feedback_alert'),
+              width: 14,
+              height: 14,
+              decoration: BoxDecoration(
+                color: p.danger,
+                shape: BoxShape.circle,
+                border: Border.all(color: p.surface, width: 1.2),
+              ),
+              alignment: Alignment.center,
+              child: const Icon(
+                Icons.priority_high_rounded,
+                size: 10,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -103,8 +139,8 @@ class _MainShellState extends ConsumerState<MainShell> {
                       label: Text(l10n.navStatistics),
                     ),
                     NavigationRailDestination(
-                      icon: const Icon(Icons.person_outline_rounded),
-                      selectedIcon: const Icon(Icons.person_rounded),
+                      icon: buildProfileIcon(Icons.person_outline_rounded),
+                      selectedIcon: buildProfileIcon(Icons.person_rounded),
                       label: Text(l10n.navProfile),
                     ),
                   ],
@@ -148,8 +184,8 @@ class _MainShellState extends ConsumerState<MainShell> {
                 label: l10n.navStatistics,
               ),
               NavigationDestination(
-                icon: const Icon(Icons.person_outline_rounded),
-                selectedIcon: const Icon(Icons.person_rounded),
+                icon: buildProfileIcon(Icons.person_outline_rounded),
+                selectedIcon: buildProfileIcon(Icons.person_rounded),
                 label: l10n.navProfile,
               ),
             ],
