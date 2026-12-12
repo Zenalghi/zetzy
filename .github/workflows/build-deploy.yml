@@ -315,6 +315,56 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Ensure unzip for Setup Flutter
+        shell: bash
+        run: |
+          # Git for Windows >= 2.56 (windows-2025-vs2026) removed unzip.exe from Git Bash,
+          # which subosito/flutter-action's setup.sh needs when extracting the Flutter SDK zip.
+          if command -v unzip >/dev/null 2>&1; then
+            exit 0
+          fi
+
+          BIN_DIR="$(cygpath -u "$RUNNER_TEMP")/bin"
+          mkdir -p "$BIN_DIR"
+          cat << 'EOF' > "$BIN_DIR/unzip"
+          #!/usr/bin/env bash
+          set -eu
+          dest="."
+          archive=""
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              -d)
+                dest="$2"
+                shift 2
+                ;;
+              -q|-o|-n|-u)
+                shift
+                ;;
+              -*)
+                shift
+                ;;
+              *)
+                if [ -z "$archive" ]; then
+                  archive="$1"
+                fi
+                shift
+                ;;
+            esac
+          done
+          archive_win=$(cygpath -w "$archive")
+          dest_win=$(cygpath -w "$dest")
+          mkdir -p "$(cygpath -u "$dest_win")"
+          if command -v 7z >/dev/null 2>&1; then
+            7z x -y -bd "-o$dest_win" "$archive_win" >/dev/null
+          elif [ -x "/c/Program Files/7-Zip/7z.exe" ]; then
+            "/c/Program Files/7-Zip/7z.exe" x -y -bd "-o$dest_win" "$archive_win" >/dev/null
+          else
+            /c/Windows/System32/tar.exe -xf "$archive_win" -C "$dest_win"
+          fi
+          EOF
+          chmod +x "$BIN_DIR/unzip"
+          cygpath -w "$BIN_DIR" >> "$GITHUB_PATH"
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:

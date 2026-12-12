@@ -54,3 +54,4 @@ supabase.json
 
 # Unused uncompressed audio assets (MP3 is used for SFX & BGM)
 assets/audio/wav/
+docs/temp.md
